@@ -161,6 +161,13 @@ RSpec.describe ClaudeLimitWatch::Recorder do
       expect(File.readlines(ClaudeLimitWatch::History.file).last).not_to include('7d')
       expect(ClaudeLimitWatch::History.read.last).not_to have_key(:util_7d)
     end
+
+    it 'prints and records an error' do
+      allow(ClaudeLimitWatch::UsageApi).to receive(:fetch_usage).and_return('HTTP 500 from usage endpoint')
+      expect { m.record_once(5) }.to output("08:00:15  error: HTTP 500 from usage endpoint\n").to_stdout
+      expect(ClaudeLimitWatch::History.read.last)
+        .to eq(t: NOW + 15, interval: 5.0, error: 'HTTP 500 from usage endpoint')
+    end
   end
 
   it 'says so when asked to stop with no recorder running' do
