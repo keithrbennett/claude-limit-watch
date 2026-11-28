@@ -95,14 +95,24 @@ RSpec.describe ClaudeLimitWatch::Recorder do
     expect(m.start).to eq(4321)
   end
 
-  it 'says how to stop it when it starts recording' do
-    allow(m).to receive(:trap)
-    allow(ClaudeLimitWatch::History).to receive(:prune)
-    allow(m).to receive(:record_once)
-    allow(m).to receive(:sleep).and_raise(StopIteration) # ends the loop
-    expect { m.run(5) }.to output(/\ARecording .* Stop with Ctrl-C or: claude-limit-watch stop\n/).to_stdout
-  ensure
-    FileUtils.rm_f(ClaudeLimitWatch::History.lock_file) # its lock, still held
+  describe '.run' do
+    before do
+      allow(m).to receive(:trap)
+      allow(ClaudeLimitWatch::History).to receive(:prune)
+      allow(m).to receive(:record_once)
+      allow(m).to receive(:sleep).and_raise(StopIteration) # ends the loop
+    end
+
+    after { FileUtils.rm_f(ClaudeLimitWatch::History.lock_file) } # its lock, still held
+
+    it 'says how to stop it when it starts recording' do
+      expect { m.run(5) }.to output(/\ARecording .* Stop with Ctrl-C or: claude-limit-watch stop\n/).to_stdout
+    end
+
+    it 'says in UTC when it starts recording with --utc' do
+      ClaudeLimitWatch::Format.utc = true
+      expect { m.run(5) }.to output(/\(pid \d+\)\. Times are in UTC\. Stop with Ctrl-C/).to_stdout
+    end
   end
 
   describe '.record_once' do
@@ -138,17 +148,6 @@ RSpec.describe ClaudeLimitWatch::Recorder do
       expect(File.readlines(ClaudeLimitWatch::History.file).last).not_to include('7d')
       expect(ClaudeLimitWatch::History.read.last).not_to have_key(:util_7d)
     end
-  end
-
-  it 'says in UTC when it starts recording with --utc' do
-    ClaudeLimitWatch::Format.utc = true
-    allow(m).to receive(:trap)
-    allow(ClaudeLimitWatch::History).to receive(:prune)
-    allow(m).to receive(:record_once)
-    allow(m).to receive(:sleep).and_raise(StopIteration)
-    expect { m.run(5) }.to output(/\(pid \d+\)\. Times are in UTC\. Stop with Ctrl-C/).to_stdout
-  ensure
-    FileUtils.rm_f(ClaudeLimitWatch::History.lock_file)
   end
 
   it 'says so when asked to stop with no recorder running' do
