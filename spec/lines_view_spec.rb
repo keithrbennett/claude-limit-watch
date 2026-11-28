@@ -157,6 +157,26 @@ RSpec.describe ClaudeLimitWatch::LinesView do
       expect(locked.size).to eq(window_records.size)
     end
 
+    it 'shows a failed check after the readings' do
+      lines = run_once(record: false, pid: nil, records: window_records + [error_record(NOW + 60)])
+      expect(lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/).size).to eq(window_records.size)
+      expect(lines.last(2))
+        .to eq(['08:01 | no reading: HTTP 429 from usage endpoint', '08:15 | no new readings for 14m.'])
+    end
+
+    it 'starts at a latest reading with no active window, and shows it' do
+      lines = run_once(record: false, pid: nil, records: window_records + [idle_record(NOW + 120, 3.0)])
+      expect(lines.last(3)).to eq([m.header(30),
+        '08:02 | no active 5-hour window (3% used)', '08:15 | no new readings for 13m.'])
+    end
+
+    it 'starts after the last reading when none has a reset time' do
+      records = [idle_record(NOW - 600, 3.0, resets: nil), idle_record(NOW - 300, 3.0, resets: nil)]
+      lines = run_once(record: false, pid: nil, records: records)
+      expect(lines.drop(m.intro(30, nil, 'x').size))
+        .to eq(['08:15 | no new readings for 20m.'])
+    end
+
     it 'passes --no-record and the running recorder to the warning' do
       expect(run_once(record: false, pid: nil).last).to eq('08:15 | no new readings for 15m.')
       expect(run_once(record: false, pid: 4321).last)
