@@ -376,6 +376,22 @@ RSpec.describe ClaudeLimitWatch::Panel, '.lines' do
     end
   end
 
+  describe '.render' do
+    # It remembers the last frame drawn; start and end with none.
+    around do |example|
+      m.instance_variable_set(:@last_render, nil)
+      example.run
+    ensure
+      m.instance_variable_set(:@last_render, nil)
+    end
+
+    it 'draws the lines from the top, clearing what was there, only when they change' do
+      expect { m.send(:render, %w[one two]) }.to output("\e[Hone\e[K\ntwo\e[K\e[J").to_stdout
+      expect { m.send(:render, %w[one two]) }.not_to output.to_stdout
+      expect { m.send(:render, %w[one]) }.to output("\e[Hone\e[K\e[J").to_stdout
+    end
+  end
+
   it 'ends the rule where the legend ends' do
     [80, 97, 98, 120].each do |cols|
       lines = panel(window_records, NOW, cols: cols)
