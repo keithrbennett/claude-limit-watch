@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Reading the usage endpoint's response. fetch_usage's specs stub the token and
+# Reading the token and the usage. The token specs never read the real home
+# directory or keychain, and fetch_usage's stub the token and
 # Net::HTTP.start, so no real request is sent.
 RSpec.describe ClaudeLimitWatch::UsageApi do
   let(:m) { described_class }
@@ -35,6 +36,71 @@ RSpec.describe ClaudeLimitWatch::UsageApi do
     it 'returns an error without a 5-hour window' do
       [nil, {}, window('46', nil)].each do |five_hour|
         expect(m.parse(body(five_hour: five_hour))).to eq('no 5-hour window in response')
+      end
+    end
+  end
+
+  describe '.macos?' do
+    it 'reads the platform' do
+      { 'arm64-darwin23' => true, 'x86_64-linux' => false }.each do |platform, macos|
+        stub_const('RUBY_PLATFORM', platform)
+        expect(m.macos?).to eq(macos)
+      end
+    end
+  end
+
+  describe '.access_token' do
+    let(:credentials) { JSON.generate('claudeAiOauth' => { 'accessToken' => 'tok' }) }
+
+    context 'when on Linux' do
+      # Never the real home directory.
+      let(:home) { Dir.mktmpdir('home', SPEC_TMP_DIR) }
+
+      before do
+        allow(m).to receive(:macos?).and_return(false)
+        allow(Dir).to receive(:home).and_return(home)
+      end
+
+      def write_credentials(content)
+        FileUtils.mkdir_p(File.join(home, '.claude'))
+        File.write(File.join(home, '.claude', '.credentials.json'), content)
+      end
+
+      it "reads the token from Claude Code's credentials file" do
+        write_credentials(credentials)
+        expect(m.access_token).to eq('tok')
+      end
+
+      it 'has no token without the file' do
+        expect(m.access_token).to be_nil
+      end
+
+      it 'has no token when the file is malformed or has none' do
+        ['{', '{}', JSON.generate('claudeAiOauth' => {})].each do |content|
+          write_credentials(content)
+          expect(m.access_token).to be_nil
+        end
+      end
+    end
+
+    context 'when on macOS' do
+      before { allow(m).to receive(:macos?).and_return(true) }
+
+      def stub_keychain(out, success)
+        allow(Open3).to receive(:capture2)
+          .and_return([out, instance_double(Process::Status, success?: success)])
+      end
+
+      it 'reads the token from the keychain' do
+        stub_keychain(credentials, true)
+        expect(m.access_token).to eq('tok')
+        expect(Open3).to have_received(:capture2)
+          .with('security', 'find-generic-password', '-s', 'Claude Code-credentials', '-w')
+      end
+
+      it 'has no token when the keychain has none' do
+        stub_keychain('', false)
+        expect(m.access_token).to be_nil
       end
     end
   end
