@@ -113,6 +113,19 @@ RSpec.describe ClaudeLimitWatch::Recorder do
       ClaudeLimitWatch::Format.utc = true
       expect { m.run(5) }.to output(/\(pid \d+\)\. Times are in UTC\. Stop with Ctrl-C/).to_stdout
     end
+
+    it 'exits, without recording, when another recorder holds the lock' do
+      File.open(ClaudeLimitWatch::History.lock_file, File::RDWR | File::CREAT) do |lock|
+        lock.write('4321')
+        lock.flush
+        lock.flock(File::LOCK_EX) # run's own open of the file can't lock it
+        expect do
+          expect { m.run(5) }.to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
+        end.to output(/\AAnother recorder is already running \(pid 4321\)\. Only one can run/).to_stderr
+      end
+      expect(m).not_to have_received(:trap)
+      expect(m).not_to have_received(:record_once)
+    end
   end
 
   describe '.record_once' do
