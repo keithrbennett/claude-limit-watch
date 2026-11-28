@@ -351,21 +351,28 @@ RSpec.describe ClaudeLimitWatch::Panel, '.lines' do
   end
 
   describe '.run' do
+    # Stubs what run uses besides the terminal, with no recorder running.
+    # Returns a lambda giving run's at_exit block, once run has set it.
+    def stub_run(tty:)
+      exit_block = nil
+      allow($stdin).to receive(:tty?).and_return(tty)
+      allow(m).to receive(:at_exit) { |&block| exit_block = block }
+      allow(m).to receive(:trap)
+      allow(m).to receive(:term_width).and_return(120)
+      allow(ClaudeLimitWatch::History::Cache).to receive(:new).and_return(double(records: window_records))
+      allow(ClaudeLimitWatch::Recorder).to receive(:pid).and_return(nil)
+      allow(Time).to receive(:now).and_return(NOW + 900)
+      -> { exit_block }
+    end
+
     # Draws one frame (its sleep ends the loop), without touching the
     # terminal, and returns it as plain text.
     def first_frame(record:)
       frame = nil
-      panel = ClaudeLimitWatch::Panel
-      allow($stdin).to receive(:tty?).and_return(false) # no key reading, no stty
-      allow(panel).to receive(:at_exit)
-      allow(panel).to receive(:trap)
-      allow(panel).to receive(:term_width).and_return(120)
-      allow(ClaudeLimitWatch::History::Cache).to receive(:new).and_return(double(records: window_records))
-      allow(ClaudeLimitWatch::Recorder).to receive(:pid).and_return(nil)
-      allow(Time).to receive(:now).and_return(NOW + 900)
-      allow(panel).to receive(:render) { |lines| frame = lines }
-      allow(panel).to receive(:sleep).and_raise(StopIteration)
-      expect { panel.run(30, record: record) }.to output("\e[?1049h\e[?25l").to_stdout # alternate screen
+      stub_run(tty: false) # no key reading, no stty
+      allow(m).to receive(:render) { |lines| frame = lines }
+      allow(m).to receive(:sleep).and_raise(StopIteration)
+      expect { m.run(30, record: record) }.to output("\e[?1049h\e[?25l").to_stdout # alternate screen
       plain(frame)
     end
 
@@ -373,6 +380,29 @@ RSpec.describe ClaudeLimitWatch::Panel, '.lines' do
       expect(first_frame(record: true))
         .to include('  No new readings for 15m. Restart the viewer, or see recorder.log')
       expect(first_frame(record: false)).to include('  No new readings for 15m.')
+    end
+
+    it 'quits on q, reading keys unechoed, and restores the terminal on exit' do
+      exit_block = stub_run(tty: true)
+      allow(m).to receive(:`).with('stty -g').and_return("saved\n")
+      allow(m).to receive(:system)
+      allow(m).to receive(:render)
+      allow(IO).to receive(:select).with([$stdin], nil, nil, 1).and_return([[$stdin], [], []])
+      allow($stdin).to receive(:read_nonblock).with(1, exception: false).and_return('Q')
+      expect do
+        expect { m.run(30) }.to raise_error(SystemExit) { |e| expect(e.status).to eq(0) }
+      end.to output("\e[?1049h\e[?25l").to_stdout
+      expect(m).to have_received(:system).with('stty', '-icanon', '-echo', 'min', '1')
+      expect(m).not_to have_received(:system).with('stty', 'saved')
+
+      # The cursor and main screen back, then what's left in the scrollback.
+      [[nil, 'The recorder is not running.'], [4321, ClaudeLimitWatch::Recorder.stop_hint(4321)]]
+        .each do |pid, recorder_line|
+        allow(ClaudeLimitWatch::Recorder).to receive(:pid).and_return(pid)
+        expect { exit_block.call.call }
+          .to output("\e[?25h\e[?1049l#{recorder_line}\n#{ClaudeLimitWatch::VERSION_LINE}\n").to_stdout
+      end
+      expect(m).to have_received(:system).with('stty', 'saved').twice
     end
   end
 
