@@ -174,12 +174,40 @@ RSpec.describe ClaudeLimitWatch::Recorder do
     expect { m.stop }.to output("No recorder is running.\n").to_stdout
   end
 
-  it 'stops the running recorder' do
-    allow(m).to receive(:find).and_return([4321, false])
-    allow(m).to receive(:pid).and_return(4321, nil)
-    allow(m).to receive(:sleep)
-    expect(Process).to receive(:kill).with('TERM', 4321)
-    expect { m.stop }.to output("Stopped the recorder (pid 4321).\n").to_stdout
+  describe '.stop of a running recorder' do
+    before do
+      allow(m).to receive(:find).and_return([4321, false])
+      allow(m).to receive(:sleep)
+    end
+
+    def expect_failure(message)
+      expect do
+        expect { m.stop }.to raise_error(SystemExit) { |e| expect(e.status).to eq(1) }
+      end.to output(message).to_stderr
+    end
+
+    it 'stops it' do
+      allow(m).to receive(:pid).and_return(4321, nil)
+      expect(Process).to receive(:kill).with('TERM', 4321)
+      expect { m.stop }.to output("Stopped the recorder (pid 4321).\n").to_stdout
+    end
+
+    it 'says so when it had already exited' do
+      allow(Process).to receive(:kill).and_raise(Errno::ESRCH)
+      expect { m.stop }.to output("The recorder (pid 4321) had already exited.\n").to_stdout
+    end
+
+    it "exits when it isn't allowed to stop it" do
+      allow(Process).to receive(:kill).and_raise(Errno::EPERM)
+      expect_failure("Not allowed to stop pid 4321.\n")
+    end
+
+    it 'exits when it keeps running' do
+      allow(m).to receive(:pid).and_return(4321)
+      allow(Process).to receive(:kill)
+      expect_failure("Sent TERM to pid 4321, but it's still running.\n")
+      expect(m).to have_received(:sleep).exactly(50).times
+    end
   end
 
   describe '.start' do
