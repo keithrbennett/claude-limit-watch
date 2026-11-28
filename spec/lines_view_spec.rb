@@ -33,6 +33,12 @@ RSpec.describe ClaudeLimitWatch::LinesView do
       end
     end
 
+    it 'formats a line with no rate yet, at the start of a window' do
+      p = ClaudeLimitWatch::Projection.project([], NOW, 0.0, NOW + (300 * 60), rate_window: 30)
+      expect(m.format_line(NOW, p).split('|').map(&:strip))
+        .to eq(['08:00', 'OK', '0:00 of 5:00', '13:00', '0%', '-', 'rate n/a', 'n/a', 'not rising'])
+    end
+
     it 'formats a line at the limit' do
       f = fields(100.0, 0.5, 30)
       expect(f[1]).to eq('URGENT')
