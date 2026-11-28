@@ -84,4 +84,33 @@ RSpec.describe ClaudeLimitWatch::History do
       expect(File.exist?("#{m.file}.tmp")).to be(false)
     end
   end
+
+  describe '::Cache' do
+    let(:cache) { m::Cache.new }
+
+    def append(util)
+      m.append('t' => NOW.iso8601, 'interval_min' => 5.0, 'util' => util, 'resets_at' => nil)
+    end
+
+    it 'has no records without a file' do
+      expect(cache.records).to eq([])
+    end
+
+    it 'reads the file only when it has changed' do
+      allow(m).to receive(:read).and_call_original
+      append(1.0)
+      2.times { expect(cache.records.map { |r| r[:util] }).to eq([1.0]) }
+      expect(m).to have_received(:read).once
+      append(2.0)
+      expect(cache.records.map { |r| r[:util] }).to eq([1.0, 2.0])
+      expect(m).to have_received(:read).twice
+    end
+
+    it 'has no records once the file is deleted' do
+      append(1.0)
+      expect(cache.records.size).to eq(1)
+      FileUtils.rm_f(m.file)
+      expect(cache.records).to eq([])
+    end
+  end
 end
