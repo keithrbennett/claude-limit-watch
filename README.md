@@ -383,6 +383,7 @@ approval before submitting a pull request; see
     bundle install
     bundle exec rake          # run the specs (RSpec)
     bundle exec rake rubocop  # check the style (needs Ruby 2.7 or later)
+    bundle exec rake ci       # show the branch's latest CI run (needs gh)
     bin/setup-hooks           # optional: run both before each commit
 
 `bin/setup-hooks` sets git's `core.hooksPath` to the tracked `hooks/`
@@ -412,6 +413,10 @@ with Docker:
 
     docker run --rm -v "$PWD":/input:ro -w /input lycheeverse/lychee:0.24.2 \
       --offline --include-fragments --no-progress --extensions md .
+
+`bundle exec rake ci` (or `ci:status`) uses the GitHub CLI, `gh`, to show
+the newest CI run for the current branch: its status and URL, the failed
+jobs' logs if it failed, or how to watch it if it's still running.
 
 `ruby script/demo_history.rb` writes an invented history file for taking
 screenshots; see the comment at the top of the script for details.

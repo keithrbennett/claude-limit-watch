@@ -99,7 +99,7 @@ bundle exec rake rubocop
 ```
 Use `bundle exec rspec spec/panel_spec.rb` to target specific specs when needed.
 
-CI also checks the Markdown files' relative links and anchors with lychee (the README's Development section has the local Docker command). After moving or renaming a Markdown file or heading, search for links to it.
+CI also checks the Markdown files' relative links and anchors with lychee (the README's Development section has the local Docker command). To see the current branch's latest CI run (and its failed jobs' logs), run `bundle exec rake ci`; it only reads, through `gh` (`script/latest_ci_status.rb`). After moving or renaming a Markdown file or heading, search for links to it.
 
 On Ruby 3.2 or later (SimpleCov 1.x's minimum), the specs also write coverage to `coverage/` (gitignored), including `coverage.json` for the cov-loupe MCP tools; they skip it, with a warning, if SimpleCov can't be loaded or is older than 1.0, or if `coverage/` can't be written. On older Rubies they run without coverage.
 

@@ -22,6 +22,17 @@ else
   RuboCop::RakeTask.new
 end
 
+namespace :ci do
+  desc "Show the latest CI run for the current branch, with the failed jobs' logs if it failed (needs gh)"
+  task :status do
+    require_relative 'script/latest_ci_status'
+    abort unless LatestCiStatus.new.call
+  end
+end
+
+desc 'Show the latest CI run for the current branch (same as ci:status)'
+task ci: 'ci:status'
+
 # Not RuboCop: it can't run on Ruby 2.6, which CI also tests. CI runs it
 # separately.
 task default: :spec

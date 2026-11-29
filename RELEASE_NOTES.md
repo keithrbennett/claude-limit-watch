@@ -69,6 +69,8 @@
   and code reviews), listed in `dev/prompts/README.md`.
 - **Markdown link checks.** CI checks the Markdown files' relative links
   and anchors, with lychee.
+- **`rake ci`** shows the current branch's latest CI run, with the failed
+  jobs' logs if it failed (needs `gh`).
 
 ## 0.1.0 (2026-11-23)
 
