@@ -116,6 +116,9 @@ RSpec.describe ClaudeLimitWatch::Panel, '.lines' do
   end
 
   describe 'the 7-day usage' do
+    # The title's width, and so where it loses its rules, depends on the version.
+    before { stub_const('ClaudeLimitWatch::VERSION', '0.2.0.pre.1') }
+
     it 'goes under the title, centered on it: how much is used, how long until it resets, and when' do
       lines = panel(with_week(window_records, 85.0), NOW + 720)
       text = '7-day: 85% used · resets in 16 hours and 48 minutes, on Sat Jan 16 at 01:00' # 76 wide

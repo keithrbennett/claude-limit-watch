@@ -1,6 +1,6 @@
 # Release Notes
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-11-29)
 
 ### 7-day usage
 
