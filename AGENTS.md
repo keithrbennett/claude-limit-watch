@@ -30,7 +30,7 @@ Prefer project-local tools and scripts (Rake tasks, `bin/` and `script/`) instea
 - When moving or renaming tracked files, use `git mv` (or `git mv -k`) instead of plain `mv` so history stays intact.
 
 ## Ruby Guidelines
-- Use any supported Ruby (2.6 or later); there is no `.ruby-version`.
+- Use any supported Ruby (2.6 or later), preferably 3.2 or later: RuboCop needs 2.7 or later, and the specs write coverage only on 3.2 or later. There is no `.ruby-version`.
 - Prefer `bundle exec` for project tools.
 - Run `bundle exec rake`, `bundle exec rspec`, and `bundle exec rubocop`; this repo has no binstubs for them (`bin/` holds project scripts).
 - Before editing, inspect:

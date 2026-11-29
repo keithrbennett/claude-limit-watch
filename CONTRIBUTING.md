@@ -91,7 +91,7 @@ Pull requests should:
 
 ## Development Setup
 
-The gem supports Ruby 2.6 or later. RuboCop needs Ruby 2.7 or later.
+The gem supports Ruby 2.6 or later, but for development a recent Ruby (3.2 or later) is recommended: RuboCop needs 2.7 or later, and the specs write coverage only on 3.2 or later. CI runs the specs on every supported version.
 
 A typical setup is:
 
