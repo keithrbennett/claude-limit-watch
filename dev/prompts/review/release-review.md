@@ -96,6 +96,8 @@ list it as remaining unless the maintainer says it's done.)
 - Spot-check the README against the changes found in step 2: examples,
   option names, defaults, and the `--help` output
   (`bundle exec exe/claude-limit-watch --help`).
+- Check that the gemspec's `summary` and `description` (shown on
+  rubygems.org) still describe the gem, given the changes found in step 2.
 - Check whether `docs/images/panel.png` still matches the panel, if the
   panel changed.
 - For a thorough example check, recommend
