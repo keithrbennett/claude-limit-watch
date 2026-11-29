@@ -8,11 +8,11 @@ module ClaudeLimitWatch
     include Term
     extend self
 
-    RATE_COL = 23 # width of the burn-rate column
+    RATE_COL_WIDTH = 23 # the burn-rate column
 
     def header(rate_window)
       ['Time ', 'Level ', 'Window      ', 'Ends ', 'Used', '  7d',
-        "#{num(rate_window)}m Burn Rate".ljust(RATE_COL), ' Pace', 'Outlook'].join(' | ')
+        "#{num(rate_window)}m Burn Rate".ljust(RATE_COL_WIDTH), ' Pace', 'Outlook'].join(' | ')
     end
 
     # One reading's line, from its projection (Projection.project) and its
@@ -46,7 +46,7 @@ module ClaudeLimitWatch
       pace = p[:pace]&.finite? ? format('%.1fx', p[:pace]) : 'n/a'
       [clock(now), label, "#{hm(p[:elapsed_min])} of 5:00", clock(p[:resets]),
         pct(p[:util]), week ? pct(week[:util]) : '   -',
-        rate_txt.ljust(RATE_COL), pace.rjust(5), outlook].join(' | ')
+        rate_txt.ljust(RATE_COL_WIDTH), pace.rjust(5), outlook].join(' | ')
     end
 
     # The line for a reading with no active 5-hour window, with its 7-day
