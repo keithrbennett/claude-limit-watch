@@ -183,6 +183,24 @@ RSpec.describe ClaudeLimitWatch::LinesView do
         .to eq(['08:15 | no new readings for 20m.'])
     end
 
+    it 'heads each 5-hour window after the first with when it ends' do
+      first = window_records(now: NOW - 6000)               # 03:05 to 06:20, ends at 08:00
+      second = window_records(now: NOW + 600, elapsed: 15) # 08:00 to 08:10, ends at 12:55
+      # Two passes of the loop: the first sees the first window; the second, both.
+      cache = double
+      allow(cache).to receive(:records).and_return(first, first + second)
+      allow(ClaudeLimitWatch::History::Cache).to receive(:new).and_return(cache)
+      allow(ClaudeLimitWatch::Recorder).to receive(:pid).and_return(nil)
+      view = described_class
+      sleeps = 0
+      allow(view).to receive(:sleep) { raise StopIteration if (sleeps += 1) == 2 }
+      lines = plain(capture_lines { view.run(30, nil, 'x', record: false) })
+      readings = lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/)
+      expect(readings.size).to eq(first.size + second.size)
+      expect(lines.grep(/\A--/)).to eq(['-- 5-hour window ends at 12:55 --'])
+      expect(lines.index('-- 5-hour window ends at 12:55 --')).to eq(lines.index(readings[first.size]) - 1)
+    end
+
     it 'passes --no-record and the running recorder to the warning' do
       expect(run_once(record: false, pid: nil).last).to eq('08:15 | no new readings for 15m.')
       expect(run_once(record: false, pid: 4321).last)
