@@ -199,6 +199,9 @@ column shows `7-DAY LIMIT, resets Thu 01:00 (in 27h 10m)`, since the
 window shows the 7-day usage after it, or, at the 7-day limit, says so
 in red.
 
+Each 5-hour window after the first one shown starts with a line giving
+when it ends, such as `-- 5-hour window ends at 06:49 --`.
+
 **Pace** is the current rate divided by the rate that would use exactly
 the remaining quota by the end of the window. A pace of 1.0x reaches the
 limit just as the window ends. For example, using 20% in the first 20

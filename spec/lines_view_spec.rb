@@ -116,14 +116,24 @@ RSpec.describe ClaudeLimitWatch::LinesView do
   end
 
   describe '.run' do
-    # Runs one pass of the loop: its sleep ends it.
-    def run_once(record:, pid:, records: window_records)
-      allow(ClaudeLimitWatch::History::Cache).to receive(:new).and_return(double(records: records))
+    # Runs a pass of the loop for each of passes, the records it sees, at
+    # 08:15; asking for records after the last pass ends it.
+    def run_passes(*passes, record:, pid:)
+      cache = double
+      allow(cache).to receive(:records) { passes.empty? ? raise(StopIteration) : passes.shift }
+      allow(ClaudeLimitWatch::History::Cache).to receive(:new).and_return(cache)
       allow(ClaudeLimitWatch::Recorder).to receive(:pid).and_return(pid)
       allow(Time).to receive(:now).and_return(NOW + 900)
-      view = ClaudeLimitWatch::LinesView
-      allow(view).to receive(:sleep).and_raise(StopIteration)
-      plain(capture_lines { view.run(30, pid, 'recorder message', record: record) })
+      allow(described_class).to receive(:sleep)
+      plain(capture_lines { described_class.run(30, pid, 'recorder message', record: record) })
+    end
+
+    def run_once(record:, pid:, records: window_records)
+      run_passes(records, record: record, pid: pid)
+    end
+
+    def readings(lines)
+      lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/)
     end
 
     def capture_lines
@@ -138,7 +148,7 @@ RSpec.describe ClaudeLimitWatch::LinesView do
     it 'prints the intro, the readings, then that they stopped, with what to do' do
       lines = run_once(record: true, pid: nil)
       expect(lines.first).to eq('recorder message')
-      expect(lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/).size).to eq(window_records.size)
+      expect(readings(lines).size).to eq(window_records.size)
       expect(lines.last).to eq('08:15 | no new readings for 15m. Restart the viewer, or see recorder.log')
     end
 
@@ -146,7 +156,7 @@ RSpec.describe ClaudeLimitWatch::LinesView do
       ClaudeLimitWatch::Format.utc = true
       in_zone('Asia/Singapore') do
         lines = run_once(record: true, pid: nil)
-        expect(lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/).last).to start_with('08:00 |')
+        expect(readings(lines).last).to start_with('08:00 |')
         expect(lines.last).to start_with('08:15 | no new readings')
       end
     end
@@ -154,7 +164,7 @@ RSpec.describe ClaudeLimitWatch::LinesView do
     it 'shows the 7-day usage as the panel does: not once its window has reset, or without a reset time' do
       [NOW - (300 * 60), nil].each do |resets_7d| # reset before every reading; 100% would otherwise be URGENT
         records = with_week(window_records, 100.0, resets: resets_7d)
-        lines = run_once(record: false, pid: nil, records: records).grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/)
+        lines = readings(run_once(record: false, pid: nil, records: records))
         expect(lines.map { |l| l.split(' | ')[5] }.uniq).to eq(['   -'])
         expect(lines.grep(/7-DAY/)).to be_empty
       end
@@ -165,7 +175,7 @@ RSpec.describe ClaudeLimitWatch::LinesView do
 
     it 'shows a failed check after the readings' do
       lines = run_once(record: false, pid: nil, records: window_records + [error_record(NOW + 60)])
-      expect(lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/).size).to eq(window_records.size)
+      expect(readings(lines).size).to eq(window_records.size)
       expect(lines.last(2))
         .to eq(['08:01 | no reading: HTTP 429 from usage endpoint', '08:15 | no new readings for 14m.'])
     end
@@ -183,22 +193,38 @@ RSpec.describe ClaudeLimitWatch::LinesView do
         .to eq(['08:15 | no new readings for 20m.'])
     end
 
-    it 'heads each 5-hour window after the first with when it ends' do
-      first = window_records(now: NOW - 6000)               # 03:05 to 06:20, ends at 08:00
-      second = window_records(now: NOW + 600, elapsed: 15) # 08:00 to 08:10, ends at 12:55
-      # Two passes of the loop: the first sees the first window; the second, both.
-      cache = double
-      allow(cache).to receive(:records).and_return(first, first + second)
-      allow(ClaudeLimitWatch::History::Cache).to receive(:new).and_return(cache)
-      allow(ClaudeLimitWatch::Recorder).to receive(:pid).and_return(nil)
-      view = described_class
-      sleeps = 0
-      allow(view).to receive(:sleep) { raise StopIteration if (sleeps += 1) == 2 }
-      lines = plain(capture_lines { view.run(30, nil, 'x', record: false) })
-      readings = lines.grep(/\A\d\d:\d\d \| (OK|WARN|URGENT)/)
-      expect(readings.size).to eq(first.size + second.size)
-      expect(lines.grep(/\A--/)).to eq(['-- 5-hour window ends at 12:55 --'])
-      expect(lines.index('-- 5-hour window ends at 12:55 --')).to eq(lines.index(readings[first.size]) - 1)
+    context 'with two 5-hour windows' do
+      let(:first) { window_records(now: NOW - 6000) }               # 03:05 to 06:20, ends at 08:00
+      let(:second) { window_records(now: NOW + 600, elapsed: 15) } # 08:00 to 08:10, ends at 12:55
+
+      # The lines after the intro.
+      def body(lines)
+        lines.drop(m.intro(30, nil, 'x').size)
+      end
+
+      it 'heads each window after the first with when it ends' do
+        lines = run_passes(first, first + second, record: false, pid: nil)
+        shown = readings(lines)
+        expect(shown.size).to eq(first.size + second.size)
+        expect(lines.grep(/\A--/)).to eq(['-- 5-hour window ends at 12:55 --'])
+        expect(lines.index('-- 5-hour window ends at 12:55 --')).to eq(lines.index(shown[first.size]) - 1)
+      end
+
+      it 'shows every reading that comes in after starting with none, once each' do
+        lines = body(run_passes([], first.take(5), first + second, record: false, pid: nil))
+        expect(readings(lines).size).to eq(first.size + second.size)
+        expect(lines.first).to eq(readings(lines).first)
+        expect(lines.first).to start_with('03:05 |')
+        expect(lines.grep(/\A--/)).to eq(['-- 5-hour window ends at 12:55 --'])
+        expect(readings(lines).last).to start_with('08:10 |')
+      end
+    end
+
+    it "gives a reading with no active window no heading, though it's a different window" do
+      records = window_records + [idle_record(NOW + 120, 3.0)]
+      lines = run_passes(window_records, records, record: false, pid: nil)
+      expect(lines.grep(/\A--/)).to be_empty
+      expect(lines).to include('08:02 | no active 5-hour window (3% used)')
     end
 
     it 'passes --no-record and the running recorder to the warning' do

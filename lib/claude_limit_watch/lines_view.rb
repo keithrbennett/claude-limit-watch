@@ -75,9 +75,9 @@ module ClaudeLimitWatch
         records.each_with_index do |rec, i|
           next unless rec[:t] > shown_t
 
-          # Each 5-hour window after the first starts with a heading giving
-          # when it ends.
-          if in_window?(rec) && !(window && Projection.same_window?(rec[:resets], window))
+          if new_window?(rec, window)
+            # Each window after the first starts with a heading giving when
+            # it ends.
             puts paint("-- 5-hour window ends at #{clock(rec[:resets])} --", GRAY) if window
             window = rec[:resets]
           end
@@ -138,8 +138,9 @@ module ClaudeLimitWatch
 
     # The time after which run first prints readings: just before the first
     # reading of the latest good reading's 5-hour window, so it starts with
-    # that window. When that reading has no reset time, it's the last
-    # reading's time (or the epoch, with none), so it starts with the next.
+    # that window. When there's no good reading, or it has no reset time,
+    # it's the last reading's time, so it starts with the next reading; with
+    # no readings at all, it's the epoch, so it prints every one that comes.
     private def start_after(records)
       latest = records.reject { |r| r[:error] }.last
       first = latest && latest[:resets] &&
@@ -153,23 +154,32 @@ module ClaudeLimitWatch
       end
     end
 
-    # Whether the reading is of a 5-hour window that hasn't yet reset.
+    # Whether the reading is of a 5-hour window that hasn't yet reset: by
+    # Snapshot's rule, so it's the same reading that Snapshot.build projects.
+    # The window headings and the choice of line both go by this.
     private def in_window?(rec)
-      !rec[:error] && rec[:resets] && rec[:resets] > rec[:t]
+      !rec[:error] && Snapshot.active_window?(rec, rec[:t])
     end
 
-    # The line for the last reading in history (the readings up to it).
+    # Whether the reading starts a 5-hour window other than `window` (the
+    # reset time of the one being printed, or nil before the first).
+    private def new_window?(rec, window)
+      in_window?(rec) && !(window && Projection.same_window?(rec[:resets], window))
+    end
+
+    # The line for the last reading in history (the readings up to it,
+    # which the projection needs).
     private def reading_line(history, rate_window)
       rec = history.last
       if rec[:error]
         paint("#{clock(rec[:t])} | no reading: #{rec[:error]}", GRAY)
       else
-        # The week is as the panel shows it: none once its window has reset.
         st = Snapshot.build(history, rec[:t], rate_window: rate_window)
-        if st[:proj]
-          paint(format_line(rec[:t], st[:proj], st[:week]), COLORS[level(st[:proj], st[:week])])
+        week = st[:week] # as the panel shows it: none once its window has reset
+        if in_window?(rec)
+          paint(format_line(rec[:t], st[:proj], week), COLORS[level(st[:proj], week)])
         else
-          idle_line(rec, st[:week])
+          idle_line(rec, week)
         end
       end
     end
