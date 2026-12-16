@@ -11,8 +11,8 @@ pushing, and `gem push` stay manual (`gem push` asks for an MFA code).
   [Semantic Versioning](https://semver.org/).
 - [ ] In `RELEASE_NOTES.md`, change the `## VERSION (unreleased)` heading
   to `## VERSION (YYYY-MM-DD)`. Make sure every user-visible change is
-  listed. (Changes after the release go under a new
-  `## NEXT-VERSION (unreleased)` heading, added with the first of them.)
+  listed. (Step 5 adds the next `## NEXT-VERSION (unreleased)` heading
+  right after the release.)
 - [ ] Check that the README's usage, options, and screenshot are current.
 - [ ] Optionally, have an agent follow
   [dev/prompts/review/release-review.md](../../dev/prompts/review/release-review.md)
@@ -86,6 +86,25 @@ printed: `sha256sum` (macOS: `shasum -a 256`) on that file.
 Then check that the new version is listed at
 <https://rubygems.org/gems/claude-limit-watch>, and optionally create a
 GitHub release from the tag, with that version's section of `RELEASE_NOTES.md`.
+
+## 5. Start the next version
+
+Right after publishing a final (non-prerelease) version, bump `VERSION` to the
+next patch prerelease (for example, `0.2.0` → `0.2.1.pre`) and add an
+`(unreleased)` heading to `RELEASE_NOTES.md`, so local development builds are
+distinct from the released gem:
+
+```sh
+bundle exec rake release:start_next
+git --no-pager diff
+git add lib/claude_limit_watch/version.rb RELEASE_NOTES.md
+git commit -m "Start development on 0.2.1.pre"
+git push origin main
+```
+
+If the next release turns out to be a minor (or major) version instead of a
+patch, simply change `VERSION` in `lib/claude_limit_watch/version.rb` and the
+`(unreleased)` heading in `RELEASE_NOTES.md` when preparing the release.
 
 ## If a release is broken
 

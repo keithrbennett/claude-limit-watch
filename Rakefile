@@ -33,6 +33,14 @@ end
 desc 'Show the latest CI run for the current branch (same as ci:status)'
 task ci: 'ci:status'
 
+namespace :release do
+  desc 'Bump VERSION to the next patch .pre and add an (unreleased) heading to RELEASE_NOTES.md'
+  task :start_next do
+    require_relative 'script/release_start_next'
+    abort unless ReleaseStartNext.new.call
+  end
+end
+
 # Not RuboCop: it can't run on Ruby 2.6, which CI also tests. CI runs it
 # separately.
 task default: :spec
