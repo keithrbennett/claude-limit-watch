@@ -120,7 +120,7 @@ timeout 3 bundle exec exe/claude-limit-watch --lines --no-record --file "$demo"
 Run `bundle exec exe/claude-limit-watch --help` for up-to-date usage information.
 
 ## Development Conventions
-- Target Ruby >= 2.6 (macOS's system Ruby): no syntax or standard-library APIs newer than 2.6. RuboCop's `TargetRubyVersion` is 2.6, and CI runs the specs on Ruby 2.6 through 4.0 on Linux and macOS.
+- Target Ruby >= 2.6 (macOS's system Ruby): no syntax or standard-library APIs newer than 2.6. RuboCop's `TargetRubyVersion` is 2.6, and CI runs the specs on Ruby 2.6 through 4.0 on Linux, and on Ruby 2.6 and 4.0 on macOS.
 - Use two-space indentation and `# frozen_string_literal: true` in Ruby files.
 - Match existing style and patterns. Comments should clarify non-obvious logic only.
 - Never undo or overwrite user changes outside your scope; integrate with them instead. However, if the new changes would be better implemented by modifying other sections, e.g., extracting now-duplicated behavior into a special method, then do that.

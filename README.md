@@ -22,8 +22,9 @@ on macOS's system Ruby.
 
 ### Platforms
 
-Linux and macOS are supported; CI tests both, on Ruby 2.6 through 4.0.
-WSL on Windows is expected to work but isn't tested.
+Linux and macOS are supported; CI tests Ruby 2.6 through 4.0 on Linux,
+and Ruby 2.6 and 4.0 on macOS. WSL on Windows is expected to work but
+isn't tested.
 
 To use it in WSL, Claude Code must be signed in inside WSL, because
 claude-limit-watch reads the credentials from `~/.claude/.credentials.json`
@@ -408,9 +409,9 @@ than 1.0, or if `coverage/` can't be written.
 To release, follow [docs/dev/RELEASING.md](docs/dev/RELEASING.md), which
 uses `bin/pre-release-check`.
 
-CI (`.github/workflows/ci.yml`) runs the specs on Ruby 2.6 through 4.0, on
-Linux and macOS, runs RuboCop in a separate job on Ruby 4.0, and checks the
-Markdown files' relative links and anchors with
+CI (`.github/workflows/ci.yml`) runs the specs on Ruby 2.6 through 4.0 on
+Linux, and Ruby 2.6 and 4.0 on macOS, runs RuboCop in a separate job on
+Ruby 4.0, and checks the Markdown files' relative links and anchors with
 [lychee](https://github.com/lycheeverse/lychee). To run that check locally,
 with Docker:
 
